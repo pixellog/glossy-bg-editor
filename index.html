@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>도형·도트 배경 편집기</title>
+<style>
+  :root { --bg:#f3f4f6; --panel:#fff; --line:#e3e5e8; --text:#1f2328; --muted:#6b7280; --accent:#4f63cf; --accent-weak:#eef0fd; --danger:#c2410c; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--bg); color: var(--text); font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    display: grid; grid-template-columns: 260px 1fr 290px; height: 100vh; overflow: hidden; }
+  aside { background: var(--panel); overflow-y: auto; padding: 14px; }
+  aside.left { border-right: 1px solid var(--line); }
+  aside.right { border-left: 1px solid var(--line); }
+  h1 { font-size: 15px; margin: 0 0 10px; }
+  h2 { font-size: 11px; letter-spacing: .06em; color: var(--muted); text-transform: uppercase; margin: 18px 0 8px; }
+  label.row { display: grid; grid-template-columns: 74px 1fr; align-items: center; gap: 8px; margin: 6px 0; }
+  label.check { display: flex; align-items: center; gap: 6px; margin: 6px 0; }
+  select, input[type=number], input[type=text] { width: 100%; padding: 5px 7px; border: 1px solid var(--line); border-radius: 6px; font: inherit; background: #fff; }
+  input[type=color] { width: 100%; height: 28px; border: 1px solid var(--line); border-radius: 6px; padding: 2px; background: #fff; }
+  button { font: inherit; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--line); background: #fff; cursor: pointer; }
+  button:hover { border-color: #c5c9cf; background: #fafafa; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { filter: brightness(1.08); background: var(--accent); }
+  button.danger { color: var(--danger); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .shape-btns button { padding: 6px 2px; font-size: 12px; }
+  .pal { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .pal button { height: 34px; padding: 0; border-radius: 8px; }
+  .pal button.on { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+  .chips button { width: 24px; height: 24px; padding: 0; border-radius: 50%; }
+  #list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 8px; max-height: 200px; overflow-y: auto; }
+  #list li { display: flex; align-items: center; gap: 8px; padding: 6px 8px; cursor: pointer; border-bottom: 1px solid var(--line); }
+  #list li:last-child { border-bottom: 0; }
+  #list li.sel { background: var(--accent-weak); }
+  #list .sw { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+  #list .meta { color: var(--muted); margin-left: auto; font-size: 11px; }
+  main { position: relative; display: flex; align-items: center; justify-content: center; padding: 24px; min-width: 0; min-height: 0; }
+  #stageWrap { position: relative; box-shadow: 0 2px 14px rgba(0,0,0,.12); }
+  #stage { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; }
+  .hint { position: absolute; bottom: 6px; left: 0; right: 0; text-align: center; color: var(--muted); font-size: 12px; pointer-events: none; }
+  .prop { display: grid; grid-template-columns: 54px 1fr 64px; gap: 8px; align-items: center; margin: 7px 0; }
+  .prop input[type=range] { width: 100%; }
+  .prop input[type=number] { padding: 4px 5px; }
+  .empty { color: var(--muted); padding: 10px 0; }
+  .muted { color: var(--muted); font-size: 12px; }
+  .hit { fill: transparent; cursor: move; }
+  hr { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
+</style>
+</head>
+<body>
+<aside class="left">
+  <h1>도형·도트 배경 편집기</h1>
+
+  <h2>용지</h2>
+  <label class="row">크기
+    <select id="paper">
+      <option value="wide">16:9 가로 (3840×2160)</option>
+      <option value="a4p">A4 세로 (2480×3508)</option>
+      <option value="a4l">A4 가로 (3508×2480)</option>
+      <option value="story">9:16 세로 (2160×3840)</option>
+    </select>
+  </label>
+  <label class="check"><input type="checkbox" id="guide" checked> 가운데 비움 영역 표시</label>
+
+  <h2>배경</h2>
+  <div class="pal" id="palBtns"></div>
+  <div class="grid3" style="margin-top:8px">
+    <input type="color" id="bg0" title="위"><input type="color" id="bg1" title="가운데"><input type="color" id="bg2" title="아래">
+  </div>
+  <label class="check"><input type="checkbox" id="haze" checked> 빛 번짐</label>
+  <label class="check"><input type="checkbox" id="bands" checked> 사선 빛 띠</label>
+  <label class="check"><input type="checkbox" id="transparentBg"> 배경 없음 (투명)</label>
+
+  <h2>도형 추가</h2>
+  <div class="grid3 shape-btns" id="addBtns"></div>
+
+  <h2>선 진하기 <span class="muted">(모든 도형)</span></h2>
+  <div class="prop"><span>진하기</span><input type="range" id="ink" min="0" max="100" step="1" value="0"><input type="number" id="inkNum" min="0" max="100" step="1" value="0"></div>
+
+  <h2>도형 목록 <span class="muted">(위 = 앞)</span></h2>
+  <ul id="list"></ul>
+
+  <h2>배치 · 파일</h2>
+  <div class="grid2">
+    <button id="randomBtn" class="primary" title="큰 도형 1 + 중간 도형 5~6 + 도트, 가운데 비움">랜덤 배치</button>
+    <button id="clearBtn" class="danger">모두 지우기</button>
+    <button id="saveJson">JSON 저장</button>
+    <button id="loadJsonBtn">JSON 열기</button>
+  </div>
+  <input type="file" id="loadJson" accept=".json,application/json" hidden>
+
+  <h2>내보내기</h2>
+  <label class="row">파일 이름 <input type="text" id="fileName" value="background"></label>
+  <div class="grid2">
+    <button class="primary" id="exportPng">PNG 저장</button>
+    <button id="exportSvg">SVG 저장</button>
+  </div>
+  <p class="muted" id="exportInfo"></p>
+</aside>
+
+<main>
+  <div id="stageWrap"><svg id="stage" xmlns="http://www.w3.org/2000/svg"></svg></div>
+  <div class="hint">드래그 = 이동 · Shift+드래그 = 회전 · 휠 = 크기 · ⌫ 삭제 · ⌘D 복제 · ⌘Z 되돌리기 · 방향키 = 미세 이동</div>
+</main>
+
+<aside class="right">
+  <h2>선택한 도형</h2>
+  <div id="props"></div>
+</aside>
+
+<script>
+"use strict";
+// ------------------------------------------------------------------ 팔레트 (Python make_glossy.py 의 PALETTES 와 동일)
+const PALETTES = [
+  { name: "민트",     bg: ["#D9F4EA", "#A6DDCB", "#8DD1BD"], ink: ["#A9E2CF", "#62B79D"] },
+  { name: "페리윙클", bg: ["#C9D5FB", "#A7B7F5", "#8B9DEB"], ink: ["#93A6F1", "#4F63CF"] },
+  { name: "스틸",     bg: ["#B7C8DC", "#8AA3C0", "#6683A6"], ink: ["#AFC2D8", "#5D7899"] },
+  { name: "홀로",     bg: ["#A7B3DA", "#8C9BCB", "#7B8BBF"], ink: ["#7FD8D0", "#2FB5A8", "#A9B4F2", "#6D7EE0"] },
+  { name: "라일락",   bg: ["#E4E0FA", "#C7C3F3", "#A9B3EE"], ink: ["#C2BBF2", "#7F76D6"] },
+];
+const lighten = (hex, k) => { const n = parseInt(hex.slice(1), 16);
+  return "#" + [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => Math.round(v + (255 - v) * k).toString(16).padStart(2, "0")).join("").toUpperCase(); };
+const lightBg = p => p.bg.map((c, i) => lighten(c, [0.88, 0.8, 0.7][i]));
+
+const PAPERS = {
+  wide:  { w: 1920, h: 1080 }, a4p: { w: 1240, h: 1754 }, a4l: { w: 1754, h: 1240 }, story: { w: 1080, h: 1920 },
+};
+const clearBox = P => [P.w * 0.29, P.h * 0.28, P.w * 0.71, P.h * 0.72];
+const EXPORT_SCALE = 2;
+
+// ------------------------------------------------------------------ 도형 정의: [이름, 기본 크기, 채움형?, 그리기]
+const rotT = it => it.rot ? ` transform="rotate(${it.rot} ${it.x} ${it.y})"` : "";
+const strokeA = (it, c, o) => `fill="none" stroke="${c}" stroke-opacity="${o}" stroke-width="${it.stroke}" stroke-linecap="round" stroke-linejoin="round"`;
+const SHAPES = {
+  circle:   ["원", 90, false, (it, c, o) => `<circle cx="${it.x}" cy="${it.y}" r="${it.size}" ${strokeA(it, c, o)}/>`],
+  double:   ["겹원", 90, false, (it, c, o) => `<g ${strokeA(it, c, o)}><circle cx="${it.x}" cy="${it.y}" r="${it.size}"/><circle cx="${it.x}" cy="${it.y}" r="${(it.size * 0.72).toFixed(1)}"/></g>`],
+  dotted:   ["점선 원", 90, false, (it, c, o) => `<circle cx="${it.x}" cy="${it.y}" r="${it.size}" fill="none" stroke="${c}" stroke-opacity="${o}" stroke-width="${it.stroke * 2}" stroke-dasharray="0.1 ${it.gap}" stroke-linecap="round"${rotT(it)}/>`],
+  rsquare:  ["둥근 사각", 70, false, (it, c, o) => { const s = it.size * 1.5; return `<rect x="${it.x - s / 2}" y="${it.y - s / 2}" width="${s}" height="${s}" rx="${(s * 0.22).toFixed(1)}" ${strokeA(it, c, o)}${rotT(it)}/>`; }],
+  triangle: ["삼각형", 80, false, (it, c, o) => { const p = [0, 1, 2].map(k => { const a = (it.rot - 90 + k * 120) * Math.PI / 180; return `${(it.x + it.size * Math.cos(a)).toFixed(1)},${(it.y + it.size * Math.sin(a)).toFixed(1)}`; }).join(" "); return `<polygon points="${p}" ${strokeA(it, c, o)}/>`; }],
+  arc:      ["반원 호", 70, false, (it, c, o) => `<path d="M${it.x - it.size},${it.y} A${it.size},${it.size} 0 0 1 ${it.x + it.size},${it.y}" ${strokeA(it, c, o)}${rotT(it)}/>`],
+  squiggle: ["물결선", 80, false, (it, c, o) => { const n = 5, step = it.size * 0.4, amp = it.size * 0.22; let d = `M${(it.x - n * step / 2).toFixed(1)},${it.y}`;
+              for (let k = 0; k < n; k++) { const cx = it.x - n * step / 2 + (k + 0.5) * step; d += ` Q${cx.toFixed(1)},${(it.y + (k % 2 ? amp : -amp)).toFixed(1)} ${(cx + step / 2).toFixed(1)},${it.y}`; }
+              return `<path d="${d}" ${strokeA(it, c, o)}${rotT(it)}/>`; }],
+  dotgrid:  ["격자 도트", 0, true, (it, c, o) => { let s = `<g fill="${c}" opacity="${o}"${rotT(it)}>`; const x0 = it.x - (it.cols - 1) * it.gap / 2, y0 = it.y - (it.rows - 1) * it.gap / 2;
+              for (let i = 0; i < it.cols; i++) for (let j = 0; j < it.rows; j++) s += `<circle cx="${(x0 + i * it.gap).toFixed(1)}" cy="${(y0 + j * it.gap).toFixed(1)}" r="${it.dotR}"/>`; return s + "</g>"; }],
+  cluster:  ["원형 점 무리", 80, true, (it, c, o) => { let s = `<g fill="${c}" opacity="${o}">`; const k = Math.floor(it.size / it.gap);
+              for (let i = -k; i <= k; i++) for (let j = -k; j <= k; j++) if ((i * it.gap) ** 2 + (j * it.gap) ** 2 <= it.size ** 2) s += `<circle cx="${(it.x + i * it.gap).toFixed(1)}" cy="${(it.y + j * it.gap).toFixed(1)}" r="${it.dotR}"/>`; return s + "</g>"; }],
+  dot:      ["점", 6, true, (it, c, o) => `<circle cx="${it.x}" cy="${it.y}" r="${it.size}" fill="${c}" opacity="${o}"/>`],
+  plus:     ["+", 14, false, (it, c, o) => `<path d="M${it.x - it.size},${it.y}H${it.x + it.size}M${it.x},${it.y - it.size}V${it.y + it.size}" ${strokeA(it, c, o)}${rotT(it)}/>`],
+  cross:    ["×", 12, false, (it, c, o) => `<path d="M${it.x - it.size},${it.y - it.size}L${it.x + it.size},${it.y + it.size}M${it.x + it.size},${it.y - it.size}L${it.x - it.size},${it.y + it.size}" ${strokeA(it, c, o)}${rotT(it)}/>`],
+};
+const hitR = it => it.type === "dotgrid" ? Math.max(20, Math.hypot((it.cols - 1) * it.gap, (it.rows - 1) * it.gap) / 2 + it.dotR)
+  : Math.max(18, it.size * (it.type === "rsquare" ? 1.06 : 1.05));
+
+// ------------------------------------------------------------------ 상태
+let state = null, sel = -1;
+const $ = id => document.getElementById(id);
+const stage = $("stage");
+function newBgFx(P) {
+  const R = (a, b) => a + Math.random() * (b - a), fx = [];
+  for (let k = 0; k < 3; k++) fx.push({ t: "haze", x: Math.round(R(0, P.w)), y: Math.round(R(0, P.h)), r: Math.round(R(220, 420)), o: +R(0.12, 0.25).toFixed(2) });
+  const ang = +R(-35, -20).toFixed(1);
+  for (let k = 0; k < 2; k++) fx.push({ t: "band", x: Math.round(R(P.w * 0.15, P.w * 0.8)), w: Math.round(R(160, 380)), a: ang });
+  return fx;
+}
+function defaultState() {
+  const P = PAPERS.wide;
+  return { paper: "wide", pal: 1, bg: lightBg(PALETTES[1]), haze: true, bands: true, transparent: false, ink: 0, fx: newBgFx(P), items: [] };
+}
+const undoStack = [], redoStack = [];
+let lastSaved = "";
+const snapshot = () => JSON.stringify(state);
+function commit() { undoStack.push(lastSaved); if (undoStack.length > 200) undoStack.shift(); redoStack.length = 0; lastSaved = snapshot(); persist(); }
+function undo() { if (!undoStack.length) return; redoStack.push(snapshot()); state = JSON.parse(undoStack.pop()); lastSaved = snapshot(); sel = Math.min(sel, state.items.length - 1); syncAll(); persist(); }
+function redo() { if (!redoStack.length) return; undoStack.push(snapshot()); state = JSON.parse(redoStack.pop()); lastSaved = snapshot(); syncAll(); persist(); }
+function persist() { try { localStorage.setItem("dots-bg-editor", snapshot()); } catch (e) {} }
+
+// ------------------------------------------------------------------ 그리기
+function inked(hex, op) {
+  const t = (state.ink || 0) / 100; if (!t) return [hex, op];
+  const n = parseInt(hex.slice(1), 16), k = 1 - 0.55 * t;
+  return ["#" + [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => Math.round(v * k).toString(16).padStart(2, "0")).join("").toUpperCase(), +(op + (1 - op) * t).toFixed(3)];
+}
+function svgMarkup(forExport = false) {
+  const P = PAPERS[state.paper];
+  let s = '<defs><filter id="haze" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="60"/></filter>' +
+    '<linearGradient id="band" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="0.5" stop-color="#fff" stop-opacity="0.22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>' +
+    `<linearGradient id="bgG" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="${state.bg[0]}"/><stop offset="0.55" stop-color="${state.bg[1]}"/><stop offset="1" stop-color="${state.bg[2]}"/></linearGradient></defs>`;
+  if (!state.transparent) {
+    s += `<rect width="${P.w}" height="${P.h}" fill="url(#bgG)"/>`;
+    for (const f of state.fx) {
+      if (f.t === "haze" && state.haze) s += `<circle cx="${f.x}" cy="${f.y}" r="${f.r}" fill="#fff" opacity="${f.o}" filter="url(#haze)"/>`;
+      if (f.t === "band" && state.bands) s += `<rect x="${f.x}" y="${-P.h}" width="${f.w}" height="${P.h * 3}" fill="url(#band)" transform="rotate(${f.a} ${f.x} ${P.h / 2})"/>`;
+    }
+  } else if (!forExport) {
+    s += `<rect width="${P.w}" height="${P.h}" fill="#fff"/>`;
+  }
+  if (!forExport && $("guide").checked) {
+    const [x0, y0, x1, y1] = clearBox(P);
+    s += `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" fill="rgba(79,99,207,.03)" stroke="#4f63cf" stroke-opacity=".35" stroke-dasharray="10 8" stroke-width="1.5"/>`;
+  }
+  state.items.forEach(it => { const [c, o] = inked(it.color, it.opacity); s += SHAPES[it.type][3](it, c, o); });
+  if (!forExport) {
+    state.items.forEach((it, i) => { s += `<circle class="hit" data-i="${i}" cx="${it.x}" cy="${it.y}" r="${hitR(it)}"/>`; });
+    if (sel >= 0 && state.items[sel]) {
+      const it = state.items[sel];
+      s += `<circle cx="${it.x}" cy="${it.y}" r="${hitR(it) * 1.08 + 6}" fill="none" stroke="#4f63cf" stroke-width="2" stroke-dasharray="8 6" pointer-events="none"/>`;
+    }
+  }
+  return s;
+}
+function render() {
+  const P = PAPERS[state.paper];
+  stage.setAttribute("viewBox", `0 0 ${P.w} ${P.h}`);
+  stage.innerHTML = svgMarkup();
+  fitStage();
+}
+function fitStage() {
+  const P = PAPERS[state.paper], main = document.querySelector("main");
+  const k = Math.min((main.clientWidth - 48) / P.w, (main.clientHeight - 60) / P.h), w = $("stageWrap");
+  w.style.width = Math.floor(P.w * k) + "px"; w.style.height = Math.floor(P.h * k) + "px";
+}
+window.addEventListener("resize", fitStage);
+
+// ------------------------------------------------------------------ 패널
+const inkColors = () => PALETTES[state.pal].ink.concat(["#FFFFFF"]);
+function renderList() {
+  const ul = $("list"); ul.innerHTML = "";
+  if (!state.items.length) { ul.innerHTML = '<li class="empty">도형이 없습니다. "랜덤 배치"나 위 버튼으로 추가하세요.</li>'; return; }
+  for (let i = state.items.length - 1; i >= 0; i--) {
+    const it = state.items[i], li = document.createElement("li");
+    li.className = i === sel ? "sel" : "";
+    li.innerHTML = `<span class="sw" style="background:${it.color};outline:1px solid #ddd"></span>${SHAPES[it.type][0]}<span class="meta">${Math.round(it.size || it.cols * it.gap)}</span>`;
+    li.onclick = () => select(i); ul.appendChild(li);
+  }
+}
+function propsFor(it) {
+  const P = PAPERS[state.paper], L = [["x", "X 위치", 0, P.w, 1], ["y", "Y 위치", 0, P.h, 1]];
+  if (it.type === "dotgrid") L.push(["cols", "가로 개수", 1, 30, 1], ["rows", "세로 개수", 1, 30, 1], ["gap", "간격", 6, 60, 1], ["dotR", "점 크기", 0.5, 12, 0.1]);
+  else if (it.type === "cluster") L.push(["size", "반지름", 10, 400, 1], ["gap", "간격", 6, 60, 1], ["dotR", "점 크기", 0.5, 12, 0.1]);
+  else L.push(["size", "크기", 2, 600, 1]);
+  if (it.type === "dotted") L.push(["gap", "점 간격", 4, 60, 1]);
+  if (!["circle", "double", "cluster", "dot"].includes(it.type)) L.push(["rot", "회전", -180, 180, 1]);
+  if (!SHAPES[it.type][2]) L.push(["stroke", "선 굵기", 0.5, 16, 0.1]);
+  L.push(["opacity", "투명도", 0.05, 1, 0.01]);
+  return L;
+}
+function renderProps() {
+  const box = $("props");
+  if (sel < 0 || !state.items[sel]) { box.innerHTML = '<p class="empty">캔버스에서 도형을 클릭하거나<br>왼쪽에서 추가하세요.</p>'; return; }
+  const it = state.items[sel];
+  let h = `<label class="row">종류<select id="p_type">${Object.entries(SHAPES).map(([k, v]) => `<option value="${k}"${k === it.type ? " selected" : ""}>${v[0]}</option>`).join("")}</select></label>`;
+  h += `<label class="row">색<input type="color" id="p_color" value="${it.color}"></label>`;
+  h += `<div class="chips">${inkColors().map(c => `<button data-c="${c}" title="${c}" style="background:${c};border:1px solid #ccc"></button>`).join("")}</div>`;
+  for (const [k, label, min, max, step] of propsFor(it))
+    h += `<div class="prop"><span>${label}</span><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${it[k]}"><input type="number" data-k="${k}" step="${step}" value="${+(+it[k]).toFixed(2)}"></div>`;
+  h += `<div class="grid3" style="margin-top:10px"><button id="p_dup">복제</button><button id="p_front">맨 앞</button><button id="p_del" class="danger">삭제</button></div>`;
+  box.innerHTML = h;
+  box.querySelectorAll("input[data-k]").forEach(inp => {
+    inp.addEventListener("input", () => {
+      let v = parseFloat(inp.value); if (isNaN(v)) return;
+      if (["cols", "rows"].includes(inp.dataset.k)) v = Math.round(v);
+      it[inp.dataset.k] = v; box.querySelectorAll(`input[data-k="${inp.dataset.k}"]`).forEach(o => { if (o !== inp) o.value = v; });
+      render(); renderList();
+    });
+    inp.addEventListener("change", commit);
+  });
+  $("p_type").onchange = e => { Object.assign(it, defaults(e.target.value), { x: it.x, y: it.y, color: it.color, opacity: it.opacity }); syncAll(); commit(); };
+  $("p_color").oninput = e => { it.color = e.target.value.toUpperCase(); render(); renderList(); };
+  $("p_color").onchange = commit;
+  box.querySelectorAll(".chips button").forEach(b => b.onclick = () => { it.color = b.dataset.c; syncAll(); commit(); });
+  $("p_dup").onclick = duplicate; $("p_del").onclick = removeSel;
+  $("p_front").onclick = () => { state.items.push(state.items.splice(sel, 1)[0]); sel = state.items.length - 1; syncAll(); commit(); };
+}
+function renderPal() {
+  const box = $("palBtns"); box.innerHTML = "";
+  PALETTES.forEach((p, i) => {
+    const b = document.createElement("button"), bg = lightBg(p);
+    b.title = p.name; b.className = i === state.pal ? "on" : "";
+    b.style.background = `linear-gradient(160deg, ${bg[0]}, ${bg[2]})`;
+    b.innerHTML = `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${p.ink[1]}"></span>`;
+    b.onclick = () => {
+      // 이전 팔레트 색을 쓰던 도형은 새 팔레트의 같은 자리 색으로 바꾼다 (직접 고른 색은 유지)
+      const oldInk = PALETTES[state.pal].ink, newInk = p.ink;
+      state.items.forEach(it => { const k = oldInk.indexOf(it.color); if (k >= 0) it.color = newInk[k % newInk.length]; });
+      state.pal = i; state.bg = bg; syncAll(); commit();
+    };
+    box.appendChild(b);
+  });
+}
+function syncAll() {
+  $("paper").value = state.paper; ["bg0", "bg1", "bg2"].forEach((id, i) => $(id).value = state.bg[i]);
+  $("haze").checked = state.haze; $("bands").checked = state.bands; $("transparentBg").checked = state.transparent;
+  $("ink").value = $("inkNum").value = state.ink || 0;
+  const P = PAPERS[state.paper]; $("exportInfo").textContent = `PNG ${P.w * EXPORT_SCALE}×${P.h * EXPORT_SCALE}px${state.transparent ? " · 투명 배경" : ""}`;
+  renderPal(); render(); renderList(); renderProps();
+}
+function select(i) { sel = i; render(); renderList(); renderProps(); }
+
+// ------------------------------------------------------------------ 편집
+function defaults(type) {
+  const base = { type, rot: 0, stroke: 3, opacity: 0.7, size: SHAPES[type][1] };
+  if (type === "dotgrid") Object.assign(base, { cols: 7, rows: 4, gap: 22, dotR: 3.4, opacity: 0.7 });
+  if (type === "cluster") Object.assign(base, { gap: 16, dotR: 2.8 });
+  if (type === "dotted") Object.assign(base, { gap: 13 });
+  if (type === "arc") base.stroke = 6;
+  if (type === "squiggle") base.stroke = 4;
+  return base;
+}
+function addShape(type) {
+  const P = PAPERS[state.paper], u = Math.min(P.w, P.h) / 1080;
+  const it = Object.assign(defaults(type), { x: Math.round(P.w * 0.15), y: Math.round(P.h * 0.2), color: PALETTES[state.pal].ink[1] });
+  if (it.size) it.size = Math.round(it.size * u);
+  state.items.push(it); sel = state.items.length - 1; syncAll(); commit();
+}
+function duplicate() { if (sel < 0) return; const c = { ...state.items[sel], x: state.items[sel].x + 40, y: state.items[sel].y + 40 }; state.items.push(c); sel = state.items.length - 1; syncAll(); commit(); }
+function removeSel() { if (sel < 0) return; state.items.splice(sel, 1); sel = Math.min(sel, state.items.length - 1); syncAll(); commit(); }
+
+// 랜덤 배치 — Python compose_light 와 같은 규칙
+function randomLayout() {
+  const P = PAPERS[state.paper], [x0, y0, x1, y1] = clearBox(P), u = Math.min(P.w, P.h) / 1080;
+  const R = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
+  const ink = PALETTES[state.pal].ink, color = () => pick(ink.length > 2 ? [ink[0], ink[1], ink[2], ink[3]] : [ink[0], ink[1], ink[1]]);
+  const placed = [], items = [];
+  const spot = (rmin, rmax) => {
+    let x, y, r;
+    for (let t = 0; t < 800; t++) {
+      r = R(rmin, rmax) * u; x = R(-r * 0.3, P.w + r * 0.3); y = R(-r * 0.3, P.h + r * 0.3);
+      const nx = Math.min(Math.max(x, x0), x1), ny = Math.min(Math.max(y, y0), y1);
+      if ((x - nx) ** 2 + (y - ny) ** 2 <= (r * 0.9) ** 2) continue;
+      if (placed.some(([px, py, pr]) => (x - px) ** 2 + (y - py) ** 2 <= (r + pr + 50 * u) ** 2)) continue;
+      break;
+    }
+    placed.push([x, y, r]); return [Math.round(x), Math.round(y), Math.round(r)];
+  };
+  const add = (type, x, y, extra) => items.push(Object.assign(defaults(type), { x, y, color: color(), opacity: +R(0.5, 0.8).toFixed(2), rot: Math.round(R(-30, 30)) }, extra));
+  let [x, y, r] = spot(200, 300);
+  add(pick(["double", "circle", "dotted"]), x, y, { size: r, stroke: 3 * u });
+  const kinds = ["circle", "double", "dotted", "rsquare", "triangle", "arc", "squiggle"].sort(() => Math.random() - 0.5);
+  for (const k of kinds.slice(0, 5 + Math.round(Math.random()))) { [x, y, r] = spot(60, 130); add(k, x, y, { size: r, stroke: (k === "arc" ? pick([4, 6, 8]) : k === "squiggle" ? 4 : pick([2.5, 3, 3.5])) * u }); }
+  for (let k = 0, n = 2 + Math.round(Math.random()); k < n; k++) { [x, y, r] = spot(80, 140); add("dotgrid", x, y, { cols: 5 + Math.floor(Math.random() * 4), rows: 3 + Math.floor(Math.random() * 3), gap: Math.round(pick([20, 24]) * u), dotR: +(3.4 * u).toFixed(1), rot: 0 }); }
+  [x, y, r] = spot(70, 110); add("cluster", x, y, { size: r, gap: Math.round(16 * u), dotR: +(2.8 * u).toFixed(1) });
+  for (let k = 0, n = 8 + Math.floor(Math.random() * 5); k < n; k++) add("dot", Math.round(R(20, P.w - 20)), Math.round(R(20, P.h - 20)), { size: +(pick([2.5, 3.5, 5, 7]) * u).toFixed(1) });
+  for (let k = 0; k < 2; k++) { [x, y] = spot(14, 18); add(pick(["plus", "cross"]), x, y, { size: Math.round(pick([9, 11]) * u), stroke: 3 * u, rot: 0 }); }
+  state.items = items; state.fx = newBgFx(P); sel = -1; syncAll(); commit();
+}
+
+// ------------------------------------------------------------------ 마우스 · 키보드
+function toSvg(e) { const pt = stage.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; return pt.matrixTransform(stage.getScreenCTM().inverse()); }
+let drag = null, timer = null;
+stage.addEventListener("pointerdown", e => {
+  const hit = e.target.closest(".hit"); if (!hit) { select(-1); return; }
+  const i = +hit.dataset.i; if (i !== sel) select(i);
+  const p = toSvg(e), it = state.items[sel];
+  drag = { mode: e.shiftKey ? "rotate" : "move", sx: p.x, sy: p.y, ox: it.x, oy: it.y, orot: it.rot || 0, moved: false };
+  stage.setPointerCapture(e.pointerId);
+});
+stage.addEventListener("pointermove", e => {
+  if (!drag) return;
+  const p = toSvg(e), it = state.items[sel], dx = p.x - drag.sx, dy = p.y - drag.sy; drag.moved = true;
+  if (drag.mode === "move") { it.x = Math.round(drag.ox + dx); it.y = Math.round(drag.oy + dy); }
+  else it.rot = Math.round((((drag.orot + dx * 0.5) + 180) % 360 + 360) % 360 - 180);
+  render(); syncPropValues();
+});
+stage.addEventListener("pointerup", () => { if (drag && drag.moved) commit(); drag = null; });
+stage.addEventListener("wheel", e => {
+  if (sel < 0) return; e.preventDefault();
+  const it = state.items[sel], f = Math.exp(-e.deltaY * 0.0015);
+  if (it.type === "dotgrid") it.gap = Math.max(6, Math.min(60, Math.round(it.gap * f)));
+  else it.size = Math.max(2, Math.min(600, +(it.size * f).toFixed(1)));
+  render(); syncPropValues(); renderList(); clearTimeout(timer); timer = setTimeout(commit, 300);
+}, { passive: false });
+function syncPropValues() {
+  if (sel < 0) return; const it = state.items[sel];
+  document.querySelectorAll("#props input[data-k]").forEach(inp => { if (document.activeElement !== inp) inp.value = inp.type === "number" ? +(+it[inp.dataset.k]).toFixed(2) : it[inp.dataset.k]; });
+}
+document.addEventListener("keydown", e => {
+  const el = document.activeElement, typing = ["INPUT", "SELECT", "TEXTAREA"].includes(el.tagName) && el.type !== "range" && el.type !== "checkbox";
+  const mod = e.metaKey || e.ctrlKey;
+  if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if (typing) return;
+  if (mod && e.key.toLowerCase() === "d") { e.preventDefault(); duplicate(); return; }
+  if ((e.key === "Backspace" || e.key === "Delete") && sel >= 0) { e.preventDefault(); removeSel(); return; }
+  const ar = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (ar && sel >= 0) { e.preventDefault(); const st = e.shiftKey ? 10 : 1, it = state.items[sel]; it.x += ar[0] * st; it.y += ar[1] * st; render(); syncPropValues(); clearTimeout(timer); timer = setTimeout(commit, 300); }
+});
+
+// ------------------------------------------------------------------ 저장 · 내보내기
+function download(blob, name) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
+function exportSvgString(scale = 1) { const P = PAPERS[state.paper]; return `<svg xmlns="http://www.w3.org/2000/svg" width="${P.w * scale}" height="${P.h * scale}" viewBox="0 0 ${P.w} ${P.h}">${svgMarkup(true)}</svg>`; }
+const fname = () => $("fileName").value || "background";
+$("exportPng").onclick = () => {
+  const P = PAPERS[state.paper], img = new Image();
+  img.onload = () => { const c = document.createElement("canvas"); c.width = P.w * EXPORT_SCALE; c.height = P.h * EXPORT_SCALE; c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); c.toBlob(b => download(b, fname() + ".png"), "image/png"); };
+  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(exportSvgString(EXPORT_SCALE));
+};
+$("exportSvg").onclick = () => download(new Blob([exportSvgString(1)], { type: "image/svg+xml" }), fname() + ".svg");
+$("saveJson").onclick = () => download(new Blob([JSON.stringify(state, null, 1)], { type: "application/json" }), fname() + ".json");
+$("loadJsonBtn").onclick = () => $("loadJson").click();
+$("loadJson").onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  f.text().then(t => { try { const d = JSON.parse(t); if (!d.items || !PAPERS[d.paper] || !d.bg) throw new Error("형식 오류"); state = d; sel = -1; $("fileName").value = f.name.replace(/\.json$/i, ""); syncAll(); commit(); } catch (err) { alert("JSON을 읽지 못했습니다: " + err.message); } });
+  e.target.value = "";
+};
+
+// ------------------------------------------------------------------ 초기화
+for (const [k, v] of Object.entries(SHAPES)) { const b = document.createElement("button"); b.textContent = v[0]; b.onclick = () => addShape(k); $("addBtns").appendChild(b); }
+$("paper").onchange = e => { state.paper = e.target.value; state.fx = newBgFx(PAPERS[state.paper]); syncAll(); commit(); };
+["bg0", "bg1", "bg2"].forEach((id, i) => { $(id).oninput = e => { state.bg[i] = e.target.value.toUpperCase(); render(); }; $(id).onchange = commit; });
+[["haze", "haze"], ["bands", "bands"], ["transparentBg", "transparent"]].forEach(([id, k]) => $(id).onchange = e => { state[k] = e.target.checked; syncAll(); commit(); });
+$("guide").onchange = render;
+[$("ink"), $("inkNum")].forEach(inp => { inp.addEventListener("input", () => { const v = Math.max(0, Math.min(100, Math.round(+inp.value || 0))); state.ink = v; (inp.id === "ink" ? $("inkNum") : $("ink")).value = v; render(); }); inp.addEventListener("change", commit); });
+$("randomBtn").onclick = randomLayout;
+$("clearBtn").onclick = () => { if (state.items.length && confirm("모든 도형을 지울까요? (⌘Z로 되돌릴 수 있어요)")) { state.items = []; sel = -1; syncAll(); commit(); } };
+
+try { const s = JSON.parse(localStorage.getItem("dots-bg-editor")); if (s && s.items && PAPERS[s.paper] && s.bg) state = s; } catch (e) {}
+if (!state) { state = defaultState(); lastSaved = snapshot(); syncAll(); randomLayout(); }
+else { lastSaved = snapshot(); syncAll(); }
+</script>
+</body>
+</html>
